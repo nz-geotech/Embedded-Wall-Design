@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retaining Wall Design Portal v4.19</title><style>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Retaining Wall Design Portal v4.20</title><style>
 *{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#183247;font:14px system-ui}header{background:#153b55;color:white;padding:24px 4%}h1{margin:0;font-size:26px}h2{font-size:17px;margin:0 0 16px;color:#174d6b}main{max-width:1450px;margin:auto;padding:20px}.card{background:white;border:1px solid #cbd9e2;border-radius:10px;padding:18px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}label{display:block;font-size:12px;color:#526a7b}input,select{width:100%;padding:8px;border:1px solid #b9cbd7;border-radius:5px;color:#16384c;background:white;font:inherit}input[type=checkbox]{width:auto}button{background:#17617e;color:white;border:0;border-radius:5px;padding:9px 14px;cursor:pointer;margin:3px}button.secondary{background:#526b7c}table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}th,td{padding:7px;text-align:right;border-bottom:1px solid #dce5eb;white-space:nowrap}th{text-align:right;background:#e5eef4;color:#234b63}td:first-child,thead th:first-child{text-align:left}thead th .unit{display:block;font-size:10px;font-weight:400;line-height:1.4;margin-top:3px;color:#526a7b}thead th{vertical-align:top}tfoot th{text-align:right}tfoot th:first-child{text-align:right}sub{font-size:75%;line-height:0}td input{min-width:65px;padding:5px}td:first-child input{min-width:100px}.scroll{overflow:auto}.metric{background:#f0f6f9;padding:14px;border-radius:6px}.metric b{display:block;font-size:25px;margin-top:6px}.pass{color:#16734c}.fail{color:#b42318}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}svg{width:100%;height:auto}small{color:#536b7b}details{margin:10px 0}summary{cursor:pointer;font-weight:600} @media(max-width:800px){.two{grid-template-columns:1fr}}@media print{body{background:white}button,.noprint{display:none}main{padding:0}.card{break-inside:avoid}header{background:white;color:#183247}table{font-size:9px}input{border:0;padding:0}.scroll{overflow:visible}}
 #ground-model h2,#ground-model thead th{text-align:left}
 
@@ -428,20 +428,23 @@ function femSettlementSurcharge(d,D,X,Z){
  const scale=Math.max(1,...loads.flatMap(r=>[r.q0,r.q1]),Number.isFinite(qp)?qp:0);
  const hh=v=>v>0?Math.max(7,31*v/scale):0;
  const arrow=(x,base,h)=>h>0?`<path d="M${x} ${base-h}V${base-2} m-3 -4 l3 4 3 -4" stroke="${ink}" stroke-width="1.2" fill="none"/>`:'';
- let svg='', notes=[];
+ let svg='', notes=[], labelLanes=[];
  if(loads.length){
   for(const r of loads){
    const end=r.a+r.b, a=Math.max(0,r.a), b=Math.min(D,end);
    const label=r.q0===r.q1?fmt(r.q0)+' kPa':fmt(r.q0)+'–'+fmt(r.q1)+' kPa';
-   notes.push(finite?`Z${r.i}: ${fmt(r.a)}–${fmt(end)} m, ${label}${end>D?' (extends beyond plot)':''}`:'Active: '+label+' (uniform)');
+   notes.push(finite?`Sur_${r.i} = ${label}; ${fmt(r.a)}–${fmt(end)} m${end>D?' (extends beyond plot)':''}`:'Active: '+label+' (uniform)');
    if(b<=a||!(r.q0>0||r.q1>0))continue;
    const x0=X(a),x1=X(b),base=95,pressure=t=>r.q0+(r.q1-r.q0)*(t-r.a)/r.b,h0=hh(pressure(a)),h1=hh(pressure(b));
    svg+=`<g><title>${femEsc(notes.at(-1))}</title><path d="M${x0} ${base-2}V${base-h0}L${x1} ${base-h1}V${base-2}" fill="none" stroke="${ink}" stroke-width="1.3"/>`;
    const count=Math.max(1,Math.min(70,Math.floor((x1-x0)/22)));
    for(let j=0;j<count;j++){const t=a+(b-a)*(j+.5)/count;svg+=arrow(X(t),base,hh(pressure(t)));}
-   const full=finite?'Z'+r.i+': '+label:label, short='Z'+r.i;
-   const shown=x1-x0>=full.length*5.8+8?full:x1-x0>=short.length*6+6?short:'';
-   if(shown)svg+=`<text x="${(x0+x1)/2}" y="52" text-anchor="middle" fill="${ink}" font-size="11" font-weight="600">${shown}</text>`;
+   const full='Sur_'+r.i+' = '+label;
+   const width=full.length*6.2+8, center=Math.max(250+width/2,Math.min(900-width/2,(x0+x1)/2));
+   let lane=0; while(labelLanes[lane]?.some(v=>center-width/2<v[1]+5&&center+width/2>v[0]-5))lane++;
+   (labelLanes[lane]??=[]).push([center-width/2,center+width/2]);
+   const ly=52-lane*14;
+   svg+=`<text x="${center}" y="${ly}" text-anchor="middle" fill="${ink}" font-size="11" font-weight="600">${full}</text>`;
    svg+='</g>';
   }
  }else notes.push('Active surcharge not recorded');
